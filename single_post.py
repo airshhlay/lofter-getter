@@ -15,9 +15,13 @@ if __name__ == '__main__':
     parser.add_argument('--blog_id', type=int, default=blog_id, help='Blog ID')
     parser.add_argument('--post_id', type=int, default=post_id, help='Post ID')
     parser.add_argument('--save_path', type=str, default=save_path, help='Save path')
+    parser.add_argument('--save_img', action='store_true', help='Save images')
     parser.add_argument('--rewrite', action='store_true', help='Rewrite existing files')
+    parser.add_argument('--epub', action='store_true', help='Generate epub')
+    parser.add_argument('--pdf', action='store_true', help='Generate pdf')
 
     args = parser.parse_args()
 
     # 保存文章
-    save_single_post(args.blog_id, args.post_id, args.save_path, rewrite=args.rewrite)
+    save_single_post(args.blog_id, args.post_id, args.save_path, rewrite=args.rewrite,
+                     save_img=args.save_img, create_epub=args.epub, create_pdf=args.pdf)
