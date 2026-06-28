@@ -17,7 +17,8 @@ def untitled_id_generator():
         yield f'{n}'
         n += 1
 
-def save_single_post(blog_id, post_id, save_path='./results', rewrite=False):
+def save_single_post(blog_id, post_id, save_path='./results', rewrite=False,
+                     save_img=True, create_epub=False, create_pdf=False):
     '''
     保存单个文章内容
 
@@ -26,17 +27,68 @@ def save_single_post(blog_id, post_id, save_path='./results', rewrite=False):
     post_id: 文章ID
     save_path: 保存路径，默认为'./results'
     rewrite: 是否覆盖已存在的文件，默认为False
+    save_img: 是否保存图片，默认为True
+    create_epub: 是否生成epub，默认为False
+    create_pdf: 是否生成pdf，默认为False
+
+    Returns:
+    生成内容的目录路径（<save_path>/<title>/）。
     '''
-    
-    save_path = './results'
+
     if not os.path.exists(save_path):
         os.makedirs(save_path)
-    
-    posts = get_post(blog_id, post_id)['posts']
-    for i in posts:
-        print(i['post']['title'])
-        with open(f'{save_path}/{i["post"]["title"].replace("/", "_")}.html', 'w', encoding='utf-8') as f:
-            f.write(i['post']['content'])
+
+    post = get_post(blog_id, post_id)['posts'][0]['post']
+    title = post['title']
+    if not title:
+        title = 'untitled' + str(post_id)
+    title = make_valid_filename(title)
+    print(title)
+
+    # 单篇也放进 <save_path>/<title>/，并写成编号 markdown，
+    # 这样可以复用合集那套 md_to_epub / md_to_pdf 流程。
+    post_dir = f'{save_path}/{title}'
+    if not os.path.exists(post_dir):
+        os.makedirs(post_dir)
+
+    md_path = f'{post_dir}/1-{title}.md'
+    if rewrite or not os.path.exists(md_path):
+        content = post['content']
+
+        # 图片类型文章：把 photoLinks 拼成 <img> 再走统一处理
+        if post.get('type') == 2 and post.get('photoLinks'):
+            images = json.loads(post['photoLinks'])
+            img_content = ''
+            for img in images:
+                raw_link = img['orign'].split('?')[0]
+                img_content += f'<img src="{raw_link}?">\n'
+            content = img_content + content
+
+        content = html2md(content)
+
+        if save_img:
+            img_path = f'{post_dir}/images'
+            if not os.path.exists(img_path):
+                os.makedirs(img_path)
+            content, img_url_list, img_name_list = replace_img_url(
+                content, title, cvt2local=True, rename=True)
+            download_img(img_url_list, img_name_list, img_path)
+
+        with open(md_path, 'w', encoding='utf-8') as f:
+            f.write(f"## [{title}]({post.get('blogPageUrl', '')})\n")
+            f.write(content)
+            f.write('\n\n---\n')
+            f.write('#### 标签\n')
+            for tag in post.get('tagList', []):
+                f.write(f'[{tag}](https://www.lofter.com/tag/{tag})  ')
+
+    if create_epub:
+        md_to_epub(post_dir, title, post_dir)
+
+    if create_pdf:
+        md_to_pdf(post_dir, title, post_dir)
+
+    return post_dir
 
 
 def save_single_collection(collection_id, save_path='./results', save_img=True, limit_once=50, rewrite=False, sleep_time=0.2, authkey=None, create_epub=False, create_pdf=False):
